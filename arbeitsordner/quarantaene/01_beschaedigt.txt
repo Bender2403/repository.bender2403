@@ -1,0 +1,4 @@
+Add-on: nicht ermittelbar
+ZIP-Datei: 01_beschaedigt.zip
+Fehler: File is not a zip file
+----------------------------------------
