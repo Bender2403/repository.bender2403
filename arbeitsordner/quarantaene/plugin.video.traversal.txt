@@ -2,3 +2,7 @@ Add-on: plugin.video.traversal
 ZIP-Datei: 03_unsicherer_pfad.zip
 Fehler: Unsicherer ZIP-Pfad: '../addon.xml'
 ----------------------------------------
+Add-on: plugin.video.traversal
+ZIP-Datei: 03_unsicherer_pfad.zip
+Fehler: Unsicherer ZIP-Pfad: '../addon.xml'
+----------------------------------------

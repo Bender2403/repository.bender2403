@@ -2,3 +2,7 @@ Add-on: nicht ermittelbar
 ZIP-Datei: 02_addon_xml_fehlt.zip
 Fehler: ZIP muss genau eine addon.xml enthalten
 ----------------------------------------
+Add-on: nicht ermittelbar
+ZIP-Datei: 02_addon_xml_fehlt.zip
+Fehler: ZIP muss genau eine addon.xml enthalten
+----------------------------------------
