@@ -139,7 +139,7 @@ jobs:
     needs: kodi-compatibility
     uses: ./.github/workflows/test-publish-matrix.yml
     with:
-      candidate_ref: feature/parallel-publish-kodi-checks-rebased
+      candidate_ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
   kodi-compatibility:
     name: Kodi ${{ matrix.kodi_label }}
