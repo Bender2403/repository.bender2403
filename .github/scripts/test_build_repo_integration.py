@@ -65,6 +65,9 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             self.assertTrue((project / "repository.test" / "repository.test-1.0.0.zip").is_file())
 
             self.assertFalse(any(inbox.glob("*.zip")))
+            processed = project / "arbeitsordner" / "verarbeitet"
+            self.assertTrue((processed / "valid.zip").is_file())
+            self.assertEqual([p.name for p in processed.glob("*.zip")], ["valid.zip"])
             quarantine = project / "arbeitsordner" / "quarantaene"
             self.assertFalse(any(quarantine.glob("*.zip")))
 
