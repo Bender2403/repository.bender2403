@@ -124,8 +124,6 @@ for zip_path in sorted(INBOX.glob("*.zip")):
         if zip_path.is_symlink():
             raise UnsafeAddonZip("Symlink als Eingangs-ZIP ist nicht erlaubt")
         archive_bytes = zip_path.read_bytes()
-        if (PROCESSED / zip_path.name).is_symlink() or (PROCESSED / zip_path.name).exists():
-            raise UnsafeAddonZip(f"Archivname existiert bereits in verarbeitet/: {zip_path.name}")
         if len(archive_bytes) > 50 * 1024 * 1024:
             raise UnsafeAddonZip("Komprimierte ZIP-Datei überschreitet 50 MiB")
         from io import BytesIO
@@ -142,6 +140,8 @@ for zip_path in sorted(INBOX.glob("*.zip")):
             # Full path, metadata, size and ZIP safety validation before extraction.
             from zip_safety import inspect_addon_zip
             inspect_addon_zip(archive, addon_id, version)
+        if (PROCESSED / zip_path.name).is_symlink() or (PROCESSED / zip_path.name).exists():
+            raise UnsafeAddonZip(f"Archivname existiert bereits in verarbeitet/: {zip_path.name}")
         incoming.append((zip_path, archive_bytes, addon_id, version))
     except (OSError, ValueError, ET.ParseError, UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:
         try:
