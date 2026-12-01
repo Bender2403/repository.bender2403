@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_RELATIVE = PurePosixPath("arbeitsordner/verarbeitet")
 PROTECTED_ADDON_IDS = {"repository.bender2403"}
 RESERVED_ROOT_NAMES = {
-    "addons", ".github", "arbeitsordner", "scripts", "_site", "_quarantine"
+    ".git", "addons", ".github", "arbeitsordner", "scripts", "_site", "_quarantine"
 }
 ADDON_ID_RE = re.compile(r"[A-Za-z0-9._-]+$")
 VERSION_RE = re.compile(r"[0-9A-Za-z.+_-]+$")
