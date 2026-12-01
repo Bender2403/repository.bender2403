@@ -95,6 +95,38 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             self.assertTrue(report.is_file())
             self.assertIn("Geschützter Repository-Pfad", report.read_text(encoding="utf-8"))
 
+    def test_incoming_zip_cannot_replace_unrelated_root_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            scripts = project / "scripts"
+            scripts.mkdir()
+            (project / "addons" / "repository.test").mkdir(parents=True)
+            inbox = project / "arbeitsordner" / "eingang"
+            inbox.mkdir(parents=True)
+            unrelated = project / "docs"
+            unrelated.mkdir()
+            keep = unrelated / "keep.txt"
+            keep.write_text("do not remove", encoding="utf-8")
+
+            for name in ("build_repo.py", "zip_safety.py", "zip_intake.py"):
+                shutil.copy2(SCRIPTS / name, scripts / name)
+            (project / "addons" / "repository.test" / "addon.xml").write_text(
+                '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
+                encoding="utf-8",
+            )
+            make_addon_zip(inbox / "docs.zip", "docs")
+
+            completed = subprocess.run(
+                [sys.executable, str(scripts / "build_repo.py")],
+                cwd=project, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(completed.returncode, 0, msg=completed.stdout + completed.stderr)
+            self.assertEqual(keep.read_text(encoding="utf-8"), "do not remove")
+            self.assertFalse((unrelated / "addon.xml").exists())
+            report = project / "arbeitsordner" / "quarantaene" / "docs.txt"
+            self.assertTrue(report.is_file())
+            self.assertIn("Vorhandener Ausgabeordner", report.read_text(encoding="utf-8"))
+
     def test_source_addon_cannot_replace_repository_scripts_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
