@@ -8,9 +8,7 @@ on:
     types: [addon-updated]
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: kodi-repository-main
@@ -81,6 +79,10 @@ jobs:
 
   build:
     name: Repository bauen
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     needs:
       - tests
       - compatibility
@@ -101,7 +103,7 @@ jobs:
           AFTER_SHA: ${{ github.sha }}
         run: python3 scripts/remove_processed_addons.py --before "$BEFORE_SHA" --after "$AFTER_SHA"
       - name: Kodi-Kompatibilitätsberichte zusammenführen
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           pattern: kodi-compatibility-*
           path: ${{ runner.temp }}/kodi-compatibility-reports
@@ -147,6 +149,9 @@ jobs:
           path: _site
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
