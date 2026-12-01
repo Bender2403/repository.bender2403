@@ -124,6 +124,21 @@ class ProcessedArchiveDeletionTests(unittest.TestCase):
 
         self.assertTrue((self.root / "addons" / addon_id).is_dir())
 
+    def test_dot_path_addon_id_is_rejected(self) -> None:
+        archive = self.root / "arbeitsordner" / "verarbeitet" / "parent.zip"
+        make_archive(archive, "..")
+        addon = self.root / "addons" / "sample"
+        write_addon_directory(addon, "sample")
+        before = self.commit("initial")
+        archive.unlink()
+        after = self.commit("delete archive with dot ID")
+
+        with self.assertRaises(Exception):
+            process_deleted_archives(self.root, before, after)
+
+        self.assertTrue(addon.is_dir())
+        self.assertTrue((self.root / "arbeitsordner" / "verarbeitet").is_dir())
+
     def test_repository_addon_is_protected(self) -> None:
         addon_id = "repository.bender2403"
         archive = self.root / "arbeitsordner" / "verarbeitet" / "repo.zip"
