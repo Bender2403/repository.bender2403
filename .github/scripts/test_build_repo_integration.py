@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,7 +135,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(
                 second_build.returncode, 0,
-                msg=f"Zweiter Build fehlgeschlagen.\\nSTDOUT:\\n{second_build.stdout}\\nSTDERR:\\n{second_build.stderr}",
+                msg=f"Zweiter Build fehlgeschlagen.\nSTDOUT:\n{second_build.stdout}\nSTDERR:\n{second_build.stderr}",
             )
             published_ids = {
                 item.attrib["id"] for item in ET.parse(project / "addons.xml").getroot()
