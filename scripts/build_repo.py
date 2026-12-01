@@ -33,6 +33,23 @@ all_addons = []
 generated_dirs = []
 
 
+def validate_existing_package_target(addon_id: str) -> None:
+    target = ROOT / addon_id
+    if target.is_symlink() or (target.exists() and not target.is_dir()):
+        raise SystemExit(f"Ungültiges Veröffentlichungsziel: {target}")
+    if not target.exists():
+        return
+    existing_xml = target / "addon.xml"
+    if existing_xml.is_symlink() or not existing_xml.is_file():
+        raise SystemExit(f"Vorhandener Ausgabeordner ist kein passendes Add-on-Paket: {target}")
+    try:
+        existing_id = ET.parse(existing_xml).getroot().attrib.get("id")
+    except (ET.ParseError, OSError) as exc:
+        raise SystemExit(f"Vorhandene Paket-Metadaten sind ungültig: {existing_xml}: {exc}") from exc
+    if existing_id != addon_id:
+        raise SystemExit(f"Vorhandenes Paketverzeichnis gehört nicht zu {addon_id}: {target}")
+
+
 for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
     if source.is_symlink():
         raise SystemExit(f"Symlink als Add-on-Quellordner ist nicht erlaubt: {source}")
@@ -53,18 +70,7 @@ for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
         raise SystemExit(f"Ordnername {source.name} stimmt nicht mit Add-on-ID {addon_id} überein")
 
     target = ROOT / addon_id
-    if target.is_symlink() or (target.exists() and not target.is_dir()):
-        raise SystemExit(f"Ungültiges Veröffentlichungsziel: {target}")
-    if target.exists():
-        existing_xml = target / "addon.xml"
-        if existing_xml.is_symlink() or not existing_xml.is_file():
-            raise SystemExit(f"Vorhandener Ausgabeordner ist kein passendes Add-on-Paket: {target}")
-        try:
-            existing_id = ET.parse(existing_xml).getroot().attrib.get("id")
-        except (ET.ParseError, OSError) as exc:
-            raise SystemExit(f"Vorhandene Paket-Metadaten sind ungültig: {existing_xml}: {exc}") from exc
-        if existing_id != addon_id:
-            raise SystemExit(f"Vorhandenes Paketverzeichnis gehört nicht zu {addon_id}: {target}")
+    validate_existing_package_target(addon_id)
 
     stage = Path(tempfile.mkdtemp(prefix=".addon-build-", dir=ROOT))
     backup = ROOT / f".{addon_id}.backup-{uuid.uuid4().hex}"
@@ -153,6 +159,7 @@ def inspect_archive_bytes(archive_bytes: bytes) -> tuple[str, str]:
             raise UnsafeAddonZip("addon.xml enthält keine Add-on-ID oder Version")
         if addon_id in RESERVED_ROOT_NAMES:
             raise UnsafeAddonZip(f"Geschützter Repository-Pfad darf keine Add-on-ID sein: {addon_id}")
+        validate_existing_package_target(addon_id)
         inspect_addon_zip(archive, addon_id, version)
         return addon_id, version
 
