@@ -1,14 +1,11 @@
-name: Test publish Kodi matrix safely
+name: Test publish Kodi matrix artifact aggregation
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/test-publish-matrix.yml'
-  workflow_dispatch:
+  workflow_call:
     inputs:
       candidate_ref:
         description: Branch or tag containing the publish workflow to test
-        required: true
+        required: false
         default: feature/parallel-publish-kodi-checks
         type: string
 
@@ -16,18 +13,17 @@ permissions:
   contents: read
 
 jobs:
-  inspect-publish-workflow:
-    name: Publish-Matrix-Konfiguration prüfen
+  aggregate-reports:
+    name: Publish-Matrix-Berichte prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      CANDIDATE_REF: ${{ inputs.candidate_ref || 'feature/parallel-publish-kodi-checks' }}
     steps:
       - name: Kandidaten-Branch auschecken
         uses: actions/checkout@v7
         with:
-          ref: ${{ env.CANDIDATE_REF }}
+          ref: ${{ inputs.candidate_ref }}
           path: candidate
+
       - name: Matrix und Build-Abhängigkeiten prüfen
         working-directory: candidate
         run: |
@@ -56,62 +52,13 @@ jobs:
           puts "Publish workflow matrix and artifact aggregation configuration: PASSED"
           RUBY
 
-  compatibility:
-    name: Kodi ${{ matrix.kodi_label }}
-    needs: inspect-publish-workflow
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - kodi_branch: nexus
-            kodi_label: 20 Nexus
-          - kodi_branch: omega
-            kodi_label: 21 Omega
-          - kodi_branch: piers
-            kodi_label: 22 Piers
-    env:
-      CANDIDATE_REF: ${{ inputs.candidate_ref || 'feature/parallel-publish-kodi-checks' }}
-    steps:
-      - name: Kandidaten-Branch auschecken
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ env.CANDIDATE_REF }}
-          path: candidate
-      - name: Python einrichten
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Offiziellen Kodi-Addon-Checker installieren
-        run: python3 -m pip install 'kodi-addon-checker==0.0.36'
-      - name: Kodi ${{ matrix.kodi_label }} prüfen
-        run: |
-          python3 candidate/.github/scripts/check_kodi_versions.py \
-            --addons-dir candidate/addons \
-            --report-dir "${{ runner.temp }}/kodi-compatibility-reports" \
-            --branch "${{ matrix.kodi_branch }}"
-      - name: Einzelbericht hochladen
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: kodi-compatibility-${{ matrix.kodi_branch }}
-          path: ${{ runner.temp }}/kodi-compatibility-reports/kodi-compatibility-${{ matrix.kodi_branch }}.txt
-          if-no-files-found: warn
-          retention-days: 7
-
-  aggregate-reports:
-    name: Drei Berichte zusammenführen und prüfen
-    needs: compatibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Matrix-Berichte herunterladen und zusammenführen
+      - name: Matrix-Berichte aus den Kodi-Prüfjobs herunterladen und zusammenführen
         uses: actions/download-artifact@v7
         with:
           pattern: kodi-compatibility-*
           path: ${{ runner.temp }}/kodi-compatibility-reports
           merge-multiple: true
+
       - name: Vollständigkeit und Prüfergebnisse kontrollieren
         env:
           REPORT_DIR: ${{ runner.temp }}/kodi-compatibility-reports
@@ -137,6 +84,7 @@ jobs:
               print(f"{name}: PASSED")
           print("All three reports were merged into one directory and verified.")
           PY
+
       - name: Zusammengeführte Berichte als Testartefakt sichern
         uses: actions/upload-artifact@v6
         with:
