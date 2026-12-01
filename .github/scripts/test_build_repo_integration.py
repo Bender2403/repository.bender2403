@@ -23,6 +23,43 @@ def make_addon_zip(path: Path, addon_id: str, version: str = "1.0.0") -> None:
 
 
 class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
+    def test_processed_archive_name_collision_is_quarantined_without_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            (project / "scripts").mkdir()
+            (project / "addons" / "repository.test").mkdir(parents=True)
+            inbox = project / "arbeitsordner" / "eingang"
+            processed = project / "arbeitsordner" / "verarbeitet"
+            inbox.mkdir(parents=True)
+            processed.mkdir(parents=True)
+
+            shutil.copy2(SCRIPTS / "build_repo.py", project / "scripts" / "build_repo.py")
+            shutil.copy2(SCRIPTS / "zip_safety.py", project / "scripts" / "zip_safety.py")
+            shutil.copy2(SCRIPTS / "zip_intake.py", project / "scripts" / "zip_intake.py")
+
+            (project / "addons" / "repository.test" / "addon.xml").write_text(
+                '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
+                encoding="utf-8",
+            )
+            make_addon_zip(processed / "same-name.zip", "plugin.video.archived")
+            original_archive = (processed / "same-name.zip").read_bytes()
+            make_addon_zip(inbox / "same-name.zip", "plugin.video.incoming")
+
+            completed = subprocess.run(
+                [sys.executable, str(project / "scripts" / "build_repo.py")],
+                cwd=project, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(
+                completed.returncode, 0,
+                msg=f"Build fehlgeschlagen.\\nSTDOUT:\\n{completed.stdout}\\nSTDERR:\\n{completed.stderr}",
+            )
+            self.assertEqual((processed / "same-name.zip").read_bytes(), original_archive)
+            self.assertFalse((project / "plugin.video.incoming").exists())
+            self.assertFalse((project / "addons" / "plugin.video.incoming").exists())
+            report = project / "arbeitsordner" / "quarantaene" / "plugin.video.incoming.txt"
+            self.assertTrue(report.is_file())
+            self.assertIn("Archivname existiert bereits", report.read_text(encoding="utf-8"))
+
     def test_build_processes_valid_zip_and_quarantines_bad_and_duplicate_zips(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
