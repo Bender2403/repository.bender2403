@@ -1,0 +1,94 @@
+name: Test publish Kodi matrix artifact aggregation
+
+on:
+  workflow_call:
+    inputs:
+      candidate_ref:
+        description: Branch or tag containing the publish workflow to test
+        required: false
+        default: feature/parallel-publish-kodi-checks
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  aggregate-reports:
+    name: Publish-Matrix-Berichte prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kandidaten-Branch auschecken
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.candidate_ref }}
+          path: candidate
+
+      - name: Matrix und Build-Abhängigkeiten prüfen
+        working-directory: candidate
+        run: |
+          ruby <<'RUBY'
+          require "yaml"
+
+          workflow = YAML.load_file(".github/workflows/publish.yml")
+          jobs = workflow.fetch("jobs")
+          compatibility = jobs.fetch("compatibility")
+          strategy = compatibility.fetch("strategy")
+          abort "fail-fast must be false" unless strategy["fail-fast"] == false
+
+          matrix = strategy.fetch("matrix").fetch("include")
+          branches = matrix.map { |entry| entry.fetch("kodi_branch") }.sort
+          abort "Unexpected Kodi matrix: #{branches.inspect}" unless branches == %w[nexus omega piers]
+
+          build_needs = Array(jobs.fetch("build").fetch("needs"))
+          abort "Build must wait for tests and compatibility" unless %w[tests compatibility].all? { |job| build_needs.include?(job) }
+
+          download = jobs.fetch("build").fetch("steps").find { |step| step["uses"] == "actions/download-artifact@v7" }
+          abort "Build must use actions/download-artifact@v7" unless download
+          settings = download.fetch("with")
+          abort "Artifact pattern is incorrect" unless settings["pattern"] == "kodi-compatibility-*"
+          abort "merge-multiple must be true" unless settings["merge-multiple"] == true
+
+          puts "Publish workflow matrix and artifact aggregation configuration: PASSED"
+          RUBY
+
+      - name: Matrix-Berichte aus den Kodi-Prüfjobs herunterladen und zusammenführen
+        uses: actions/download-artifact@v7
+        with:
+          pattern: kodi-compatibility-*
+          path: ${{ runner.temp }}/kodi-compatibility-reports
+          merge-multiple: true
+
+      - name: Vollständigkeit und Prüfergebnisse kontrollieren
+        env:
+          REPORT_DIR: ${{ runner.temp }}/kodi-compatibility-reports
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          report_dir = Path(os.environ["REPORT_DIR"])
+          expected = {
+              "kodi-compatibility-nexus.txt",
+              "kodi-compatibility-omega.txt",
+              "kodi-compatibility-piers.txt",
+          }
+          actual = {path.name for path in report_dir.glob("*.txt")}
+          if actual != expected:
+              raise SystemExit(f"Expected {sorted(expected)}, got {sorted(actual)}")
+
+          for name in sorted(expected):
+              content = (report_dir / name).read_text(encoding="utf-8")
+              if "RESULT: PASSED" not in content:
+                  raise SystemExit(f"{name} does not contain RESULT: PASSED")
+              print(f"{name}: PASSED")
+          print("All three reports were merged into one directory and verified.")
+          PY
+
+      - name: Zusammengeführte Berichte als Testartefakt sichern
+        uses: actions/upload-artifact@v6
+        with:
+          name: kodi-version-compatibility-reports-test
+          path: ${{ runner.temp }}/kodi-compatibility-reports/*.txt
+          if-no-files-found: error
+          retention-days: 7

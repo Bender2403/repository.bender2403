@@ -19,6 +19,8 @@ on:
       - '.github/scripts/validate_kodi_addon.py'
       - '.github/scripts/restore_kodi_addon.py'
       - '.github/scripts/test_kodi_addon_validation.py'
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/test-publish-matrix.yml'
       - '.github/workflows/validate-kodi-addon.yml'
       - '.github/workflows/restore-kodi-addons.yml'
       - '.github/trigger/validate-kodi-addons.txt'
@@ -38,6 +40,8 @@ on:
       - '.github/scripts/validate_kodi_addon.py'
       - '.github/scripts/restore_kodi_addon.py'
       - '.github/scripts/test_kodi_addon_validation.py'
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/test-publish-matrix.yml'
       - '.github/workflows/validate-kodi-addon.yml'
       - '.github/workflows/restore-kodi-addons.yml'
   workflow_dispatch:
@@ -129,6 +133,13 @@ jobs:
       - name: Fail pull request when validation finds errors
         if: github.event_name == 'pull_request' && steps.validation.outcome == 'failure'
         run: exit 1
+
+  publish-matrix-aggregation-test:
+    name: Publish-Matrix und Berichtszusammenführung sicher testen
+    needs: kodi-compatibility
+    uses: ./.github/workflows/test-publish-matrix.yml
+    with:
+      candidate_ref: feature/parallel-publish-kodi-checks
 
   kodi-compatibility:
     name: Kodi ${{ matrix.kodi_label }}
