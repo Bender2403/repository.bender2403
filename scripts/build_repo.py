@@ -112,6 +112,8 @@ QUARANTINE = ROOT / "arbeitsordner" / "quarantaene"
 PROCESSED = ROOT / "arbeitsordner" / "verarbeitet"
 INBOX.mkdir(parents=True, exist_ok=True)
 QUARANTINE.mkdir(parents=True, exist_ok=True)
+if PROCESSED.is_symlink():
+    raise SystemExit(f"Symlink als Archivordner ist nicht erlaubt: {PROCESSED}")
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
 source_ids = set(generated_dirs)
@@ -119,8 +121,10 @@ incoming = []
 for zip_path in sorted(INBOX.glob("*.zip")):
     addon_id = None
     try:
+        if zip_path.is_symlink():
+            raise UnsafeAddonZip("Symlink als Eingangs-ZIP ist nicht erlaubt")
         archive_bytes = zip_path.read_bytes()
-        if (PROCESSED / zip_path.name).exists():
+        if (PROCESSED / zip_path.name).is_symlink() or (PROCESSED / zip_path.name).exists():
             raise UnsafeAddonZip(f"Archivname existiert bereits in verarbeitet/: {zip_path.name}")
         if len(archive_bytes) > 50 * 1024 * 1024:
             raise UnsafeAddonZip("Komprimierte ZIP-Datei überschreitet 50 MiB")
@@ -177,8 +181,8 @@ for zip_path, archive_bytes, addon_id, version in incoming:
     legacy_zip_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(published_zip, legacy_zip_dir / archive_name)
     processed_zip = PROCESSED / zip_path.name
-    if processed_zip.exists():
-        raise SystemExit(f"Archivziel existiert bereits: {processed_zip}")
+    if processed_zip.is_symlink() or processed_zip.exists():
+        raise SystemExit(f"Archivziel existiert bereits oder ist ein Symlink: {processed_zip}")
     try:
         shutil.move(str(zip_path), str(processed_zip))
     except OSError as exc:
