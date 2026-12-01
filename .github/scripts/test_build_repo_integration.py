@@ -91,7 +91,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 0, msg=completed.stdout + completed.stderr)
             self.assertTrue((scripts / "build_repo.py").is_file())
             self.assertFalse((project / "scripts" / "addon.xml").exists())
-            report = project / "arbeitsordner" / "quarantaene" / "scripts.txt"
+            report = project / "arbeitsordner" / "quarantaene" / "reserved.txt"
             self.assertTrue(report.is_file())
             self.assertIn("Geschützter Repository-Pfad", report.read_text(encoding="utf-8"))
 
