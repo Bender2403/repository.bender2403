@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,6 +57,11 @@ class ProcessedArchiveDeletionTests(unittest.TestCase):
         return git(self.root, "rev-parse", "HEAD")
 
     def test_deleting_processed_zip_removes_only_matching_addon(self) -> None:
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        for name in ("build_repo.py", "zip_safety.py", "zip_intake.py"):
+            shutil.copy2(SCRIPTS / name, scripts / name)
+
         addon_id = "plugin.video.sample"
         archive = self.root / "arbeitsordner" / "verarbeitet" / "sample.zip"
         make_archive(archive, addon_id)
@@ -76,6 +83,14 @@ class ProcessedArchiveDeletionTests(unittest.TestCase):
         self.assertTrue((self.root / "addons" / "repository.bender2403").is_dir())
         self.assertTrue((self.root / "repository.bender2403").is_dir())
         self.assertEqual(output.read_text(encoding="utf-8"), addon_id + chr(10))
+
+        build = subprocess.run(
+            [sys.executable, str(scripts / "build_repo.py")],
+            cwd=self.root, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(build.returncode, 0, msg=build.stdout + build.stderr)
+        addon_ids = [item.attrib["id"] for item in ET.parse(self.root / "addons.xml").getroot()]
+        self.assertEqual(addon_ids, ["repository.bender2403"])
 
     def test_non_zip_deletion_does_not_remove_an_addon(self) -> None:
         addon_id = "plugin.video.sample"
