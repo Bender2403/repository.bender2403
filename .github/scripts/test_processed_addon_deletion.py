@@ -20,7 +20,7 @@ def make_archive(path: Path, addon_id: str, version: str = "1.0.0") -> None:
             f"{addon_id}/addon.xml",
             f'<addon id="{addon_id}" version="{version}" name="Test"/>',
         )
-        archive.writestr(f"{addon_id}/default.py", "pass\\n")
+        archive.writestr(f"{addon_id}/default.py", "pass")
 
 
 def git(root: Path, *args: str) -> str:
@@ -75,7 +75,7 @@ class ProcessedArchiveDeletionTests(unittest.TestCase):
         self.assertFalse((self.root / addon_id).exists())
         self.assertTrue((self.root / "addons" / "repository.bender2403").is_dir())
         self.assertTrue((self.root / "repository.bender2403").is_dir())
-        self.assertEqual(output.read_text(encoding="utf-8"), addon_id + "\\n")
+        self.assertEqual(output.read_text(encoding="utf-8"), addon_id + chr(10))
 
     def test_non_zip_deletion_does_not_remove_an_addon(self) -> None:
         addon_id = "plugin.video.sample"
