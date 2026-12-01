@@ -109,8 +109,10 @@ for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
 # are quarantined individually; one bad ZIP must not stop the remaining files.
 INBOX = ROOT / "arbeitsordner" / "eingang"
 QUARANTINE = ROOT / "arbeitsordner" / "quarantaene"
+PROCESSED = ROOT / "arbeitsordner" / "verarbeitet"
 INBOX.mkdir(parents=True, exist_ok=True)
 QUARANTINE.mkdir(parents=True, exist_ok=True)
+PROCESSED.mkdir(parents=True, exist_ok=True)
 
 source_ids = set(generated_dirs)
 incoming = []
@@ -118,6 +120,8 @@ for zip_path in sorted(INBOX.glob("*.zip")):
     addon_id = None
     try:
         archive_bytes = zip_path.read_bytes()
+        if (PROCESSED / zip_path.name).exists():
+            raise UnsafeAddonZip(f"Archivname existiert bereits in verarbeitet/: {zip_path.name}")
         if len(archive_bytes) > 50 * 1024 * 1024:
             raise UnsafeAddonZip("Komprimierte ZIP-Datei überschreitet 50 MiB")
         from io import BytesIO
@@ -157,21 +161,35 @@ for zip_path, archive_bytes, addon_id, version in incoming:
                 "oder einem Quellordner unter addons/"
             )
         addon_xml = extract_addon_zip(archive_bytes, ROOT, addon_id, version)
-        archive_name = f"{addon_id}-{version}.zip"
-        published_zip = ROOT / addon_id / archive_name
-        legacy_zip_dir = SITE / "zips" / addon_id
-        legacy_zip_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(published_zip, legacy_zip_dir / archive_name)
-        all_addons.append(addon_xml)
-        generated_dirs.append(addon_id)
-        zip_path.unlink()
-        print(f"ZIP übernommen: {zip_path.name} -> {addon_id} {version}")
-    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+    except (ValueError, zipfile.BadZipFile, RuntimeError) as exc:
         try:
             report = quarantine_and_report(zip_path, QUARANTINE, addon_id, exc)
             print(f"QUARANTÄNE: {zip_path.name}; Fehlerbericht: {report.name}")
         except OSError as report_error:
             print(f"QUARANTÄNE-FEHLER: {zip_path.name}: Fehlerbericht konnte nicht sicher erstellt werden: {report_error}")
+        continue
+
+    # Once extraction has succeeded, filesystem failures must fail the build.
+    # Do not misclassify a partially processed add-on as an invalid ZIP.
+    archive_name = f"{addon_id}-{version}.zip"
+    published_zip = ROOT / addon_id / archive_name
+    legacy_zip_dir = SITE / "zips" / addon_id
+    legacy_zip_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(published_zip, legacy_zip_dir / archive_name)
+    processed_zip = PROCESSED / zip_path.name
+    if processed_zip.exists():
+        raise SystemExit(f"Archivziel existiert bereits: {processed_zip}")
+    try:
+        shutil.move(str(zip_path), str(processed_zip))
+    except OSError as exc:
+        raise SystemExit(
+            f"Add-on {addon_id} wurde entpackt, aber das Eingangs-ZIP konnte nicht "
+            f"nach verarbeitet/ verschoben werden: {exc}"
+        ) from exc
+
+    all_addons.append(addon_xml)
+    generated_dirs.append(addon_id)
+    print(f"ZIP übernommen: {zip_path.name} -> {addon_id} {version}; archiviert in verarbeitet/")
 
 
 if not all_addons:
