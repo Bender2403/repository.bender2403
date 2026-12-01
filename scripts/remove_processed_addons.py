@@ -40,7 +40,7 @@ def _git(root: Path, *args: str) -> bytes:
 
 def _deleted_processed_zip_paths(root: Path, before: str, after: str) -> list[str]:
     output = _git(
-        root, "diff", "--name-only", "--diff-filter=D", "-z",
+        root, "diff", "--no-renames", "--name-only", "--diff-filter=D", "-z",
         before, after, "--", PROCESSED_RELATIVE.as_posix()
     )
     paths = []
