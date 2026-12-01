@@ -51,7 +51,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(
                 completed.returncode, 0,
-                msg=f"Build fehlgeschlagen.\\nSTDOUT:\\n{completed.stdout}\\nSTDERR:\\n{completed.stderr}",
+                msg=f"Build fehlgeschlagen.\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}",
             )
             self.assertEqual((processed / "same-name.zip").read_bytes(), original_archive)
             self.assertFalse((project / "plugin.video.incoming").exists())
