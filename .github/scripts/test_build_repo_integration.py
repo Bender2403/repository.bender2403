@@ -66,6 +66,57 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             }
             self.assertEqual(published_ids, {"repository.test", "plugin.video.archived"})
 
+    def test_incoming_zip_cannot_replace_repository_scripts_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            scripts = project / "scripts"
+            scripts.mkdir()
+            (project / "addons" / "repository.test").mkdir(parents=True)
+            inbox = project / "arbeitsordner" / "eingang"
+            inbox.mkdir(parents=True)
+
+            shutil.copy2(SCRIPTS / "build_repo.py", scripts / "build_repo.py")
+            shutil.copy2(SCRIPTS / "zip_safety.py", scripts / "zip_safety.py")
+            shutil.copy2(SCRIPTS / "zip_intake.py", scripts / "zip_intake.py")
+            (project / "addons" / "repository.test" / "addon.xml").write_text(
+                '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
+                encoding="utf-8",
+            )
+            make_addon_zip(inbox / "reserved.zip", "scripts")
+
+            completed = subprocess.run(
+                [sys.executable, str(scripts / "build_repo.py")],
+                cwd=project, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(completed.returncode, 0, msg=completed.stdout + completed.stderr)
+            self.assertTrue((scripts / "build_repo.py").is_file())
+            self.assertFalse((project / "scripts" / "addon.xml").exists())
+            report = project / "arbeitsordner" / "quarantaene" / "scripts.txt"
+            self.assertTrue(report.is_file())
+            self.assertIn("Geschützter Repository-Pfad", report.read_text(encoding="utf-8"))
+
+    def test_source_addon_cannot_replace_repository_scripts_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            scripts = project / "scripts"
+            scripts.mkdir()
+            (project / "addons" / "scripts").mkdir(parents=True)
+            (project / "addons" / "scripts" / "addon.xml").write_text(
+                '<addon id="scripts" version="1.0.0" name="Invalid reserved ID"/>',
+                encoding="utf-8",
+            )
+            shutil.copy2(SCRIPTS / "build_repo.py", scripts / "build_repo.py")
+            shutil.copy2(SCRIPTS / "zip_safety.py", scripts / "zip_safety.py")
+            shutil.copy2(SCRIPTS / "zip_intake.py", scripts / "zip_intake.py")
+
+            completed = subprocess.run(
+                [sys.executable, str(scripts / "build_repo.py")],
+                cwd=project, capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertTrue((scripts / "build_repo.py").is_file())
+            self.assertIn("Geschützter Repository-Pfad", completed.stderr)
+
     def test_build_processes_valid_zip_and_quarantines_bad_and_duplicate_zips(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
