@@ -19,6 +19,7 @@ on:
       - '.github/scripts/validate_kodi_addon.py'
       - '.github/scripts/restore_kodi_addon.py'
       - '.github/scripts/test_kodi_addon_validation.py'
+      - '.github/scripts/test_publish_trigger_filter.py'
       - '.github/workflows/publish.yml'
       - '.github/workflows/test-publish-matrix.yml'
       - '.github/workflows/validate-kodi-addon.yml'
