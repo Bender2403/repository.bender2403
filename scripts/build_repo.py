@@ -19,6 +19,9 @@ from zip_intake import quarantine_and_report
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "addons"
 SITE = ROOT / "_site"
+RESERVED_ROOT_NAMES = {
+    ".", "..", ".git", "addons", ".github", "arbeitsordner", "scripts", "_site", "_quarantine"
+}
 
 # ZIP intake is handled from arbeitsordner/eingang/ below.
 
@@ -44,14 +47,24 @@ for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
     version = addon.attrib.get("version")
     if not addon_id or not version:
         raise SystemExit(f"Ungültige addon.xml: {addon_xml}")
+    if addon_id in RESERVED_ROOT_NAMES:
+        raise SystemExit(f"Geschützter Repository-Pfad darf keine Add-on-ID sein: {addon_id}")
     if source.name != addon_id:
         raise SystemExit(f"Ordnername {source.name} stimmt nicht mit Add-on-ID {addon_id} überein")
 
     target = ROOT / addon_id
-    if target == SOURCES or target == ROOT / ".github":
-        raise SystemExit(f"Ungültiger Ausgabeordner: {target}")
     if target.is_symlink() or (target.exists() and not target.is_dir()):
         raise SystemExit(f"Ungültiges Veröffentlichungsziel: {target}")
+    if target.exists():
+        existing_xml = target / "addon.xml"
+        if existing_xml.is_symlink() or not existing_xml.is_file():
+            raise SystemExit(f"Vorhandener Ausgabeordner ist kein passendes Add-on-Paket: {target}")
+        try:
+            existing_id = ET.parse(existing_xml).getroot().attrib.get("id")
+        except (ET.ParseError, OSError) as exc:
+            raise SystemExit(f"Vorhandene Paket-Metadaten sind ungültig: {existing_xml}: {exc}") from exc
+        if existing_id != addon_id:
+            raise SystemExit(f"Vorhandenes Paketverzeichnis gehört nicht zu {addon_id}: {target}")
 
     stage = Path(tempfile.mkdtemp(prefix=".addon-build-", dir=ROOT))
     backup = ROOT / f".{addon_id}.backup-{uuid.uuid4().hex}"
@@ -138,6 +151,8 @@ def inspect_archive_bytes(archive_bytes: bytes) -> tuple[str, str]:
         addon_id, version = root.attrib.get("id"), root.attrib.get("version")
         if not addon_id or not version:
             raise UnsafeAddonZip("addon.xml enthält keine Add-on-ID oder Version")
+        if addon_id in RESERVED_ROOT_NAMES:
+            raise UnsafeAddonZip(f"Geschützter Repository-Pfad darf keine Add-on-ID sein: {addon_id}")
         inspect_addon_zip(archive, addon_id, version)
         return addon_id, version
 
