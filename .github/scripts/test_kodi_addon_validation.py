@@ -71,6 +71,28 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(moved.is_dir())
         self.assertFalse(addon.exists())
 
+    def test_quarantine_does_not_overwrite_existing_target(self) -> None:
+        addons = self.root / "addons"
+        quarantine = self.root / "_quarantine"
+        addon = addons / "plugin.video.bad"
+        addon.mkdir(parents=True)
+        source_marker = addon / "source.txt"
+        source_marker.write_text("source", encoding="utf-8")
+        existing = quarantine / addon.name
+        existing.mkdir(parents=True)
+        existing_marker = existing / "keep.txt"
+        existing_marker.write_text("keep", encoding="utf-8")
+
+        validator.ERRORS.clear()
+        with patch.object(validator, "QUARANTINE", quarantine):
+            moved = validator.quarantine_addon(addon)
+
+        self.assertIsNone(moved)
+        self.assertTrue(addon.is_dir())
+        self.assertEqual(source_marker.read_text(encoding="utf-8"), "source")
+        self.assertEqual(existing_marker.read_text(encoding="utf-8"), "keep")
+        self.assertTrue(any("existiert bereits" in item for item in validator.ERRORS))
+
     def test_restore_succeeds_after_revalidation(self) -> None:
         addons = self.root / "addons"
         quarantine = self.root / "_quarantine"
