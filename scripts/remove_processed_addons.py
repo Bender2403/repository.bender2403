@@ -20,8 +20,8 @@ PROTECTED_ADDON_IDS = {"repository.bender2403"}
 RESERVED_ROOT_NAMES = {
     "addons", ".github", "arbeitsordner", "scripts", "_site", "_quarantine"
 }
-ADDON_ID_RE = re.compile(r"[A-Za-z0-9._-]+\\Z")
-VERSION_RE = re.compile(r"[0-9A-Za-z.+_-]+\\Z")
+ADDON_ID_RE = re.compile(r"[A-Za-z0-9._-]+$")
+VERSION_RE = re.compile(r"[0-9A-Za-z.+_-]+$")
 
 
 def _git(root: Path, *args: str) -> bytes:
@@ -44,7 +44,7 @@ def _deleted_processed_zip_paths(root: Path, before: str, after: str) -> list[st
         before, after, "--", PROCESSED_RELATIVE.as_posix()
     )
     paths = []
-    for raw_path in output.split(b"\\0"):
+    for raw_path in output.split(bytes([0])):
         if not raw_path:
             continue
         path = raw_path.decode("utf-8", errors="strict")
@@ -148,7 +148,7 @@ def process_deleted_archives(
     destination = Path(output_file) if output_file else root / "removed-addon-dirs.txt"
     if not destination.is_absolute():
         destination = root / destination
-    destination.write_text("".join(f"{addon_id}\\n" for addon_id in removed), encoding="utf-8")
+    destination.write_text("".join(addon_id + chr(10) for addon_id in removed), encoding="utf-8")
     return removed
 
 
