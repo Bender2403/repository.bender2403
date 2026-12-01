@@ -59,6 +59,11 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             report = project / "arbeitsordner" / "quarantaene" / "plugin.video.incoming.txt"
             self.assertTrue(report.is_file())
             self.assertIn("Archivname existiert bereits", report.read_text(encoding="utf-8"))
+            self.assertTrue((project / "plugin.video.archived" / "addon.xml").is_file())
+            published_ids = {
+                item.attrib["id"] for item in ET.parse(project / "addons.xml").getroot()
+            }
+            self.assertEqual(published_ids, {"repository.test", "plugin.video.archived"})
 
     def test_build_processes_valid_zip_and_quarantines_bad_and_duplicate_zips(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -121,6 +126,21 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             self.assertTrue((project / "addons.xml").is_file())
             self.assertTrue((project / "addons.xml.md5").is_file())
             self.assertTrue((project / "_site" / "addons.xml").is_file())
+
+            # A later unrelated build must retain ZIP-imported add-ons from processed/.
+            second_build = subprocess.run(
+                [sys.executable, str(project / "scripts" / "build_repo.py")],
+                cwd=project, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(
+                second_build.returncode, 0,
+                msg=f"Zweiter Build fehlgeschlagen.\\nSTDOUT:\\n{second_build.stdout}\\nSTDERR:\\n{second_build.stderr}",
+            )
+            published_ids = {
+                item.attrib["id"] for item in ET.parse(project / "addons.xml").getroot()
+            }
+            self.assertEqual(published_ids, {"repository.test", "plugin.video.valid"})
+            self.assertTrue((processed / "valid.zip").is_file())
 
 
 if __name__ == "__main__":
