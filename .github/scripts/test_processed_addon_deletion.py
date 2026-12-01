@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from remove_processed_addons import process_deleted_archives
