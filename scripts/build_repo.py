@@ -36,18 +36,18 @@ generated_dirs = []
 def validate_existing_package_target(addon_id: str) -> None:
     target = ROOT / addon_id
     if target.is_symlink() or (target.exists() and not target.is_dir()):
-        raise SystemExit(f"Ungültiges Veröffentlichungsziel: {target}")
+        raise UnsafeAddonZip(f"Ungültiges Veröffentlichungsziel: {target}")
     if not target.exists():
         return
     existing_xml = target / "addon.xml"
     if existing_xml.is_symlink() or not existing_xml.is_file():
-        raise SystemExit(f"Vorhandener Ausgabeordner ist kein passendes Add-on-Paket: {target}")
+        raise UnsafeAddonZip(f"Vorhandener Ausgabeordner ist kein passendes Add-on-Paket: {target}")
     try:
         existing_id = ET.parse(existing_xml).getroot().attrib.get("id")
     except (ET.ParseError, OSError) as exc:
-        raise SystemExit(f"Vorhandene Paket-Metadaten sind ungültig: {existing_xml}: {exc}") from exc
+        raise UnsafeAddonZip(f"Vorhandene Paket-Metadaten sind ungültig: {existing_xml}: {exc}") from exc
     if existing_id != addon_id:
-        raise SystemExit(f"Vorhandenes Paketverzeichnis gehört nicht zu {addon_id}: {target}")
+        raise UnsafeAddonZip(f"Vorhandenes Paketverzeichnis gehört nicht zu {addon_id}: {target}")
 
 
 for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
@@ -70,7 +70,10 @@ for source in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
         raise SystemExit(f"Ordnername {source.name} stimmt nicht mit Add-on-ID {addon_id} überein")
 
     target = ROOT / addon_id
-    validate_existing_package_target(addon_id)
+    try:
+        validate_existing_package_target(addon_id)
+    except UnsafeAddonZip as exc:
+        raise SystemExit(str(exc)) from exc
 
     stage = Path(tempfile.mkdtemp(prefix=".addon-build-", dir=ROOT))
     backup = ROOT / f".{addon_id}.backup-{uuid.uuid4().hex}"
