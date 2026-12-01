@@ -3,6 +3,18 @@ name: Kodi-Repository bauen und veröffentlichen
 on:
   push:
     branches: [main]
+    paths:
+      - 'addons/**'
+      - 'arbeitsordner/eingang/**'
+      - 'arbeitsordner/verarbeitet/**'
+      - 'scripts/build_repo.py'
+      - 'scripts/remove_processed_addons.py'
+      - 'scripts/zip_intake.py'
+      - 'scripts/zip_safety.py'
+      - '.github/scripts/check_kodi_versions.py'
+      - 'repository.bender2403/addon.xml'
+      - 'repository.bender2403/icon.png'
+      - 'repository.bender2403/changelog-*.txt'
   workflow_dispatch:
   repository_dispatch:
     types: [addon-updated]
@@ -15,8 +27,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  publish-filter:
+    name: Relevante Publish-Änderungen erkennen
+    runs-on: ubuntu-latest
+    outputs:
+      should_publish: ${{ steps.filter.outputs.should_publish }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Änderungen bewerten
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          python3 scripts/should_publish.py \
+            --event-name "$EVENT_NAME" \
+            --before "$BEFORE_SHA" \
+            --after "$AFTER_SHA" >> "$GITHUB_OUTPUT"
+
   tests:
     name: ZIP- und Regressionstests
+    needs: publish-filter
+    if: needs.publish-filter.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,7 +69,10 @@ jobs:
 
   compatibility:
     name: Kodi ${{ matrix.kodi_label }}
-    needs: tests
+    needs:
+      - publish-filter
+      - tests
+    if: needs.publish-filter.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -84,8 +123,10 @@ jobs:
       pages: write
       id-token: write
     needs:
+      - publish-filter
       - tests
       - compatibility
+    if: needs.publish-filter.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -156,7 +197,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs:
+      - publish-filter
+      - build
+    if: needs.publish-filter.outputs.should_publish == 'true'
     steps:
       - name: GitHub Pages veröffentlichen
         id: deployment
