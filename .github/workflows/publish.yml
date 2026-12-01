@@ -8,17 +8,86 @@ on:
     types: [addon-updated]
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: kodi-repository-main
   cancel-in-progress: false
 
 jobs:
-  build:
+  tests:
+    name: ZIP- und Regressionstests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: ZIP-Sicherheits- und Validator-Regressionstests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
+  compatibility:
+    name: Kodi ${{ matrix.kodi_label }}
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kodi_branch: nexus
+            kodi_label: 20 Nexus
+          - kodi_branch: omega
+            kodi_label: 21 Omega
+          - kodi_branch: piers
+            kodi_label: 22 Piers
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Gelöschte verarbeitete ZIPs für den Prüfstand berücksichtigen
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: python3 scripts/remove_processed_addons.py --before "$BEFORE_SHA" --after "$AFTER_SHA"
+      - name: Offiziellen Kodi-Addon-Checker installieren
+        run: python3 -m pip install 'kodi-addon-checker==0.0.36'
+      - name: Kodi ${{ matrix.kodi_label }} prüfen
+        run: |
+          python3 .github/scripts/check_kodi_versions.py \
+            --addons-dir addons \
+            --report-dir "${{ runner.temp }}/kodi-compatibility-reports" \
+            --branch "${{ matrix.kodi_branch }}"
+      - name: Kodi-Kompatibilitätsbericht hochladen
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kodi-compatibility-${{ matrix.kodi_branch }}
+          path: ${{ runner.temp }}/kodi-compatibility-reports/kodi-compatibility-${{ matrix.kodi_branch }}.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  build:
+    name: Repository bauen
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    needs:
+      - tests
+      - compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v7
@@ -33,17 +102,13 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
         run: python3 scripts/remove_processed_addons.py --before "$BEFORE_SHA" --after "$AFTER_SHA"
-      - name: ZIP-Sicherheits- und Validator-Regressionstests
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
-      - name: Offiziellen Kodi-Addon-Checker installieren
-        run: python3 -m pip install 'kodi-addon-checker==0.0.36'
-      - name: Kodi 20 Nexus, Kodi 21 Omega und Kodi 22 Piers prüfen
-        run: |
-          python3 .github/scripts/check_kodi_versions.py \
-            --addons-dir addons \
-            --report-dir "${{ runner.temp }}/kodi-compatibility-reports"
-      - name: Kodi-Kompatibilitätsberichte hochladen
-        if: always()
+      - name: Kodi-Kompatibilitätsberichte zusammenführen
+        uses: actions/download-artifact@v7
+        with:
+          pattern: kodi-compatibility-*
+          path: ${{ runner.temp }}/kodi-compatibility-reports
+          merge-multiple: true
+      - name: Gesamten Kodi-Kompatibilitätsbericht hochladen
         uses: actions/upload-artifact@v6
         with:
           name: kodi-version-compatibility-reports
@@ -84,6 +149,9 @@ jobs:
           path: _site
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
