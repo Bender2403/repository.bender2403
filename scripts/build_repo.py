@@ -259,7 +259,11 @@ for processed_path, archive_bytes, addon_id, version in sorted(
         raise SystemExit(f"Doppelte Add-on-ID beim Repository-Build: {addon_id}")
     try:
         addon_xml = extract_addon_zip(archive_bytes, ROOT, addon_id, version)
-    except (ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+        from fanart_metadata import apply_fanart_metadata_override
+        version, addon_xml = apply_fanart_metadata_override(
+            addon_id, ROOT / addon_id, version
+        )
+    except (ValueError, zipfile.BadZipFile, RuntimeError, OSError) as exc:
         raise SystemExit(
             f"Archiv in verarbeitet/ konnte nicht veröffentlicht werden: {processed_path.name}: {exc}"
         ) from exc
