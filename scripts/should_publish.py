@@ -34,6 +34,10 @@ def should_publish_changes(changes: Iterable[tuple[str, str]]) -> bool:
         if path.startswith("addons/"):
             return True
 
+        # Removing a published top-level repository package also requires a fresh Pages build.
+        if path.startswith("repository.xvault/"):
+            return True
+
         if path in PUBLISH_SCRIPT_PATHS or path in REPOSITORY_ADDON_FILES:
             return True
 
