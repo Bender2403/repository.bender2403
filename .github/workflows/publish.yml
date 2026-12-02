@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'addons/**'
+      - 'repository.xvault/**'
       - 'arbeitsordner/eingang/**'
       - 'arbeitsordner/verarbeitet/**'
       - 'scripts/build_repo.py'

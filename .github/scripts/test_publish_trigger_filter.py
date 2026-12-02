@@ -42,6 +42,13 @@ class PublishTriggerFilterTests(unittest.TestCase):
             ("D", "arbeitsordner/verarbeitet/unterordner/addon.zip"),
         ]))
 
+    def test_published_xvault_package_removal_triggers_publish(self):
+        self.assertTrue(should_publish_changes([
+            ("D", "repository.xvault/addon.xml"),
+            ("D", "repository.xvault/icon.png"),
+            ("D", "repository.xvault/repository.xvault-1.0.3.zip"),
+        ]))
+
     def test_addon_source_changes_trigger_publish(self):
         self.assertTrue(should_publish_changes([
             ("M", "addons/example/addon.xml"),
