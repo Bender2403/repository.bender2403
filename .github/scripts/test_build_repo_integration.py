@@ -37,6 +37,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             shutil.copy2(SCRIPTS / "build_repo.py", project / "scripts" / "build_repo.py")
             shutil.copy2(SCRIPTS / "zip_safety.py", project / "scripts" / "zip_safety.py")
             shutil.copy2(SCRIPTS / "zip_intake.py", project / "scripts" / "zip_intake.py")
+            shutil.copy2(SCRIPTS / "fanart_metadata.py", project / "scripts" / "fanart_metadata.py")
 
             (project / "addons" / "repository.test" / "addon.xml").write_text(
                 '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
@@ -78,6 +79,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             shutil.copy2(SCRIPTS / "build_repo.py", scripts / "build_repo.py")
             shutil.copy2(SCRIPTS / "zip_safety.py", scripts / "zip_safety.py")
             shutil.copy2(SCRIPTS / "zip_intake.py", scripts / "zip_intake.py")
+            shutil.copy2(SCRIPTS / "fanart_metadata.py", scripts / "fanart_metadata.py")
             (project / "addons" / "repository.test" / "addon.xml").write_text(
                 '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
                 encoding="utf-8",
@@ -108,7 +110,7 @@ class BuildRepoZipIntakeIntegrationTests(unittest.TestCase):
             keep = unrelated / "keep.txt"
             keep.write_text("do not remove", encoding="utf-8")
 
-            for name in ("build_repo.py", "zip_safety.py", "zip_intake.py"):
+            for name in ("build_repo.py", "zip_safety.py", "zip_intake.py", "fanart_metadata.py"):
                 shutil.copy2(SCRIPTS / name, scripts / name)
             (project / "addons" / "repository.test" / "addon.xml").write_text(
                 '<addon id="repository.test" version="1.0.0" name="Test repository"/>',
