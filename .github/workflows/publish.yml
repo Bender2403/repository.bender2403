@@ -9,6 +9,7 @@ on:
       - 'arbeitsordner/verarbeitet/**'
       - 'scripts/build_repo.py'
       - 'scripts/remove_processed_addons.py'
+      - 'scripts/stage_repository_outputs.py'
       - 'scripts/zip_intake.py'
       - 'scripts/zip_safety.py'
       - '.github/scripts/check_kodi_versions.py'
@@ -160,20 +161,7 @@ jobs:
         run: python scripts/build_repo.py
       - name: Generierte Dateien veröffentlichen
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- addons.xml addons.xml.md5 arbeitsordner
-          while IFS= read -r addon_dir; do
-            [ -n "$addon_dir" ] || continue
-            if [[ ! "$addon_dir" =~ ^[A-Za-z0-9._-]+$ ]]; then
-              echo "Ungültige Add-on-ID in removed-addon-dirs.txt: $addon_dir" >&2
-              exit 1
-            fi
-            git add -A -- "addons/$addon_dir" "$addon_dir"
-          done < removed-addon-dirs.txt
-          while IFS= read -r addon_dir; do
-            [ -n "$addon_dir" ] && git add -A -- "$addon_dir"
-          done < generated-addon-dirs.txt
+          python3 scripts/stage_repository_outputs.py
           rm generated-addon-dirs.txt removed-addon-dirs.txt
           if ! git diff --cached --quiet; then
             git commit -m "Kodi-Repository automatisch aktualisieren"
