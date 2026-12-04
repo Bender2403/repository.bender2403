@@ -68,6 +68,24 @@ Kodi is a registered trademark of the XBMC Foundation. We are not connected to o
         </assets>
     </extension>
 </addon>
+<addon id="repository.itspossible" name="IT('s) Possible Addons" version="2026.11.30.1" provider-name="zusatzmetall | IT('s) Possible">
+  <extension point="xbmc.addon.repository" name="IT('s) Possible Addons">
+    <dir>
+      <info compressed="false">https://raw.githubusercontent.com/Chrisophy/addons/main/zips/addons.xml</info>
+      <checksum>https://raw.githubusercontent.com/Chrisophy/addons/main/zips/addons.xml.md5</checksum>
+      <datadir zip="true">https://raw.githubusercontent.com/Chrisophy/addons/main/zips/</datadir>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="de_DE">Kodi-Addons von IT('s) Possible</summary>
+    <description lang="de_DE">Sammlung eigener Kodi-Addons. Funktioniert in Kodi und in MovieScout.</description>
+    <platform>all</platform>
+    <assets>
+      <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>
 <addon id="repository.jurialmunkey" name="jurialmunkey Alpha Repository" version="3.6" provider-name="jurialmunkey">
     <extension point="xbmc.addon.repository" name="jurialmunkey Alpha Repository">
         <dir>
